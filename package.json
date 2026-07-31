@@ -1,7 +1,7 @@
 {
 	"name": "tablemark-cli",
 	"version": "0.0.0-dev",
-	"description": "Generate markdown tables from JSON data at the command line.",
+	"description": "Generate and reformat markdown tables at the command line.",
 	"keywords": [
 		"cli",
 		"cli-app",
@@ -9,6 +9,7 @@
 		"tables",
 		"json",
 		"convert",
+		"format",
 		"generate"
 	],
 	"homepage": "https://github.com/haltcase/tablemark-cli",
@@ -29,15 +30,21 @@
 		"eslint:check": "eslint src",
 		"format": "oxlint --fix && eslint --fix src tests && prettier --write src tests",
 		"oxlint:check": "oxlint",
+		"prepare": "tsdown",
 		"prepublishOnly": "vitest --run && pnpm build",
 		"prettier:check": "prettier --check src",
 		"test": "vitest",
 		"typescript:check": "tsgo"
 	},
 	"prettier": "@haltcase/style/prettier",
+	"pnpm": {
+		"overrides": {
+			"tsdown>rolldown": "1.0.0-beta.60"
+		}
+	},
 	"dependencies": {
 		"cmd-ts": "^0.14.1",
-		"tablemark": "^4.1.0"
+		"tablemark": "github:mevanlc/tablemark#d9853acbc62299112f0600c944b291f26034f828"
 	},
 	"devDependencies": {
 		"@actions/core": "^1.11.1",

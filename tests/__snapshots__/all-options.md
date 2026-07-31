@@ -1,1 +1,1 @@
-| AAA  |     BBB     |     three/dog |~@~|:-----|:-----------:|--------------:|~@~| one  |     two     |         [4mnight[24m |~@~| one  | two  again  |         …long[24m |~@~| one  |     two     |         [4mnight[24m |~@~
+| AAA  |     BBB     |     three/dog |~@~|:-----|:-----------:|--------------:|~@~| one  |     two     | [4mnight[24m |~@~| one  | two  again  |    …long[24m |~@~| one  |     two     | [4mnight[24m |~@~

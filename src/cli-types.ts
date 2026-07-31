@@ -1,5 +1,5 @@
 import { number, oneOf as namelessOneOf, string, type Type } from "cmd-ts";
-import type { ColumnDescriptor, InputData } from "tablemark";
+import type { ColumnDescriptor } from "tablemark";
 import {
 	alignmentOptions,
 	headerCaseOptions,
@@ -9,7 +9,7 @@ import {
 	unknownKeyStrategies
 } from "tablemark";
 
-import { getStdin, parse, read } from "./util.ts";
+import { getStdin, read } from "./util.ts";
 
 // A version of `oneOf` that also sets the `displayName` so the help text is
 // more specific than just `value`
@@ -117,14 +117,15 @@ export const descriptorsType: Type<string, ColumnDescriptor[]> = {
 	description: `column descriptors as a JSON array`
 };
 
-export const filePathOrStdinType: Type<string, InputData> = {
+export interface InputSource {
+	content: string;
+	filePath?: string;
+}
+
+export const filePathOrStdinType: Type<string, InputSource> = {
 	async from(input) {
 		const content = input === "-" ? await getStdin() : read(input);
 
-		if (content === "" && process.stdin.isTTY) {
-			return [];
-		}
-
-		return parse(content);
+		return input === "-" ? { content } : { content, filePath: input };
 	}
 };

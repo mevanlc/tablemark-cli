@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { styleText } from "node:util";
@@ -90,6 +90,19 @@ export const parse = (input: string): InputData => {
 
 export const print = (message: string): void => {
 	process.stdout.write(`${message}\n`);
+};
+
+export const write = (message: string): void => {
+	process.stdout.write(message);
+};
+
+export const overwrite = (path: string, content: string): void => {
+	try {
+		writeFileSync(path, content, { encoding: "utf8" });
+	} catch (error) {
+		const detail = error instanceof Error ? ` :: ${error.message}` : "";
+		throw new ReferenceError(`Error writing file at ${path} ${detail}`.trim());
+	}
 };
 
 export const warn = (message: string): void => {

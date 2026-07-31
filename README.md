@@ -1,49 +1,52 @@
 # tablemark-cli &middot; [![npm version](https://img.shields.io/npm/v/tablemark-cli?style=flat-square)](https://www.npmjs.com/package/tablemark-cli) [![license](https://img.shields.io/npm/l/tablemark-cli?style=flat-square)](https://www.npmjs.com/package/tablemark-cli) [![TypeScript](https://img.shields.io/badge/written%20in-TypeScript-294E80?style=flat-square&logo=TypeScript)](http://www.typescriptlang.org/docs/handbook/typescript-in-5-minutes.html) ![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/haltcase/tablemark-cli/test.yml?style=flat-square)
 
-> Generate markdown tables from JSON data at the command line.
+> Generate and reformat markdown tables at the command line.
 
-Render JSON input data as a markdown table from the command line,
-powered by the [`tablemark`](https://github.com/haltcase/tablemark) module.
+Render JSON input data as a markdown table or reformat GFM tables in an existing
+Markdown document, powered by this
+[`tablemark` fork](https://github.com/mevanlc/tablemark/tree/overall-width-markdown-reformat).
 
 This utility supports:
 
 - JSON file input from a provided path
 - Data piped from `stdin`
 - NDJSON formatted data ([newline delimited JSON](http://ndjson.org/))
+- Overall table-width optimization
+- Existing Markdown input from a file or `stdin`, optionally updated in place
 - And most options supported by `tablemark`
 
 ## Installation
 
 ```shell
-pnpm add --global tablemark-cli
+pnpm add --global github:mevanlc/tablemark-cli#markdown-reformat-width
 
 # or
-npm install --global tablemark-cli
+npm install --global github:mevanlc/tablemark-cli#markdown-reformat-width
 
 # or
-bun install --global tablemark-cli
+bun install --global github:mevanlc/tablemark-cli#markdown-reformat-width
 ```
 
 You can also use `pnpx`/`pnpm dlx`, `npx`, `bunx`, etc. to run it without installing:
 
 ```sh
-pnpx tablemark-cli input.json > output.md
+pnpm dlx github:mevanlc/tablemark-cli#markdown-reformat-width input.json > output.md
 
 # or
-npx tablemark-cli input.json > output.md
+npx github:mevanlc/tablemark-cli#markdown-reformat-width input.json > output.md
 
 # or
-bunx tablemark-cli input.json > output.md
+bunx github:mevanlc/tablemark-cli#markdown-reformat-width input.json > output.md
 ```
 
 ## Usage
 
 ```
-tablemark 4.0.0
-> Generate markdown tables from JSON data at the command line.
+tablemark 0.0.0-dev
+> Generate and reformat markdown tables at the command line.
 
 ARGUMENTS:
-  <input-file> - Path to input file containing JSON data (use - for stdin)
+  <input-file> - Path to JSON or Markdown input (use - for stdin)
 
 OPTIONS:
   --align <Alignment>, -a=<Alignment>                 - Alignment, can be used multiple times [default: left]
@@ -52,10 +55,11 @@ OPTIONS:
   --descriptors, -D <ColumnDescriptors>               - Column descriptors as a JSON array, overrides --align/--column [default: none] [optional]
   --header-case, -H <HeaderCase>                      - Control the casing of column names [default: sentenceCase]
   --line-break-strategy, -l <LineBreakStrategy>       - How to handle line breaks in cell content [default: preserve]
-  --line-ending, -e <str>                             - End-of-line string [default: \n] [optional]
+  --line-ending, -e <str>                             - End-of-line string [default: \n for JSON; preserve for Markdown] [optional]
   --max-width, -w <number>                            - Maximum content width of each column [default: Infinity]
+  --max-table-width, -W <number>                      - Maximum display width of the complete table [default: Infinity]
   --overflow-strategy, -o <OverflowStrategy>          - What to do when cell content exceeds max width [default: wrap]
-  --overflow-header-strategy, -O <OverflowStrategy>   - What to do when header cell content exceeds max width [default: wrap]
+  --overflow-header-strategy, -O <OverflowStrategy>   - What to do when header cell content exceeds max width [default: wrap for JSON; truncateEnd for Markdown] [optional]
   --unknown-key-strategy, -u <UnknownKeyStrategy>     - What to do when an unknown key is encountered [default: ignore]
   --text-handling-strategy, -t <TextHandlingStrategy> - Which text processing method to use [default: auto]
   --wrap-width <number>                               - (Deprecated) Alias for --max-width [default: Infinity]
@@ -64,6 +68,8 @@ FLAGS:
   --count-ansi                  - Count ANSI escape codes towards content width
   --no-case-headers, -N         - (Deprecated) Disable automatic sentence casing of inferred column names
   --no-pad-header-separator, -P - Omit padding on the header separator row
+  --reformat, -r                - Treat input as Markdown and reformat its GFM tables
+  --in-place, -i                - Write reformatted Markdown back to the input file
   --wrap-with-gutters, -G       - Add '|' characters to wrapped rows
   --help, -h                    - show help
   --version, -v                 - print the version
@@ -77,6 +83,50 @@ tablemark input.json > output.md -a left -a center -a right
 ```
 
 ... which will align the first three columns left, center, and right respectively.
+
+## Overall table width
+
+Use `--max-table-width` (`-W`) to choose column widths that fit the complete
+table within a target display width while minimizing the number of wrapped
+holder rows:
+
+```sh
+tablemark input.json --max-table-width 80 --wrap-with-gutters
+```
+
+Explicit widths supplied in `--descriptors` remain fixed. The command fails if
+the target cannot contain every column at its minimum width.
+
+## Reformat existing Markdown
+
+Use `--reformat` (`-r`) to parse and pretty-print every GFM table in an existing
+Markdown document. Output goes to `stdout` by default:
+
+```sh
+tablemark README.md --reformat --max-table-width 80
+
+# stdin also works
+tablemark - --reformat --max-table-width 80 < README.md
+```
+
+Add `--in-place` (`-i`) to write the result back to a file. This flag requires
+`--reformat` and does not accept stdin:
+
+```sh
+tablemark README.md --reformat --max-table-width 80 --in-place
+```
+
+Only parsed table source ranges are replaced; text outside them, fenced code
+blocks, and the document's line-ending style remain unchanged. Markdown mode
+defaults to guttered continuation rows and a single-line truncated header so
+the separator remains valid GFM.
+
+> [!WARNING]
+> Wrapped holder rows are intentionally non-standard and lossy: Markdown
+> renderers treat them as independent rows, and a later pass cannot reliably
+> distinguish continuation rows from intentional rows containing empty cells.
+> Wrapping can also split inline Markdown syntax. Review reformatted tables that
+> contain complex inline markup.
 
 ## Piped input (`stdin`)
 
@@ -119,7 +169,7 @@ tablemark input.ndjson > output.md
 
 ## See also
 
-- [`tablemark`](https://github.com/haltcase/tablemark) &ndash; the module used by this utility
+- [`tablemark`](https://github.com/mevanlc/tablemark/tree/overall-width-markdown-reformat) &ndash; the module used by this utility
 
 ## Contributing
 

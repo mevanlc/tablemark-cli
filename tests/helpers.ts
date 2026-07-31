@@ -27,12 +27,14 @@ type ExecaOptions = Parameters<typeof execa>[1];
 export const execute = async (
 	cliArguments: string | string[],
 	stdin?: string,
-	noReject = false
+	noReject = false,
+	preserveFinalNewline = false
 ): Promise<ExecutionResult> => {
 	const options = {
 		encoding: "utf8",
 		input: stdin,
-		reject: !noReject
+		reject: !noReject,
+		stripFinalNewline: !preserveFinalNewline
 	} satisfies ExecaOptions;
 
 	const argumentArray = Array.isArray(cliArguments)

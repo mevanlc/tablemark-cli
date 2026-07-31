@@ -15,12 +15,13 @@ import {
 	run,
 	string
 } from "cmd-ts";
-import type { TablemarkOptions } from "tablemark";
+import type { ReformatMarkdownOptions, TablemarkOptions } from "tablemark";
 import {
 	alignmentOptions,
 	headerCaseOptions,
 	lineBreakStrategies,
 	overflowStrategies,
+	reformatMarkdownTables,
 	tablemark,
 	textHandlingStrategies,
 	unknownKeyStrategies
@@ -36,7 +37,16 @@ import {
 	textHandlingStrategyType,
 	unknownKeyStrategyType
 } from "./cli-types.ts";
-import { fail, getPackageInfo, print, warn, zip } from "./util.ts";
+import {
+	fail,
+	getPackageInfo,
+	overwrite,
+	parse,
+	print,
+	warn,
+	write,
+	zip
+} from "./util.ts";
 
 const { description, version } = getPackageInfo();
 
@@ -50,7 +60,7 @@ const cmd = command({
 	args: {
 		inputFile: positional({
 			displayName: "input-file",
-			description: "Path to input file containing JSON data (use - for stdin)",
+			description: "Path to JSON or Markdown input (use - for stdin)",
 			type: filePathOrStdinType
 		}),
 		align: multioption({
@@ -102,14 +112,21 @@ const cmd = command({
 		lineEnding: option({
 			long: "line-ending",
 			short: "e",
-			description: `End-of-line string ${labelDefault("\\n")}`,
-			type: string,
-			defaultValue: () => "\n"
+			description: `End-of-line string ${labelDefault("\\n for JSON; preserve for Markdown")}`,
+			type: optional(string)
 		}),
 		maxWidth: option({
 			long: "max-width",
 			short: "w",
 			description: "Maximum content width of each column",
+			type: number,
+			defaultValue: () => Number.POSITIVE_INFINITY,
+			defaultValueIsSerializable: true
+		}),
+		maxTableWidth: option({
+			long: "max-table-width",
+			short: "W",
+			description: "Maximum display width of the complete table",
 			type: number,
 			defaultValue: () => Number.POSITIVE_INFINITY,
 			defaultValueIsSerializable: true
@@ -132,15 +149,25 @@ const cmd = command({
 		overflowHeaderStrategy: option({
 			long: "overflow-header-strategy",
 			short: "O",
-			description: "What to do when header cell content exceeds max width",
-			type: overflowStrategyType,
-			defaultValue: () => overflowStrategies.wrap,
-			defaultValueIsSerializable: true
+			description: `What to do when header cell content exceeds max width ${labelDefault("wrap for JSON; truncateEnd for Markdown")}`,
+			type: optional(overflowStrategyType)
 		}),
 		noPadHeaderSeparator: flag({
 			long: "no-pad-header-separator",
 			short: "P",
 			description: "Omit padding on the header separator row",
+			defaultValue: () => false
+		}),
+		reformat: flag({
+			long: "reformat",
+			short: "r",
+			description: "Treat input as Markdown and reformat its GFM tables",
+			defaultValue: () => false
+		}),
+		inPlace: flag({
+			long: "in-place",
+			short: "i",
+			description: "Write reformatted Markdown back to the input file",
 			defaultValue: () => false
 		}),
 		unknownKeyStrategy: option({
@@ -177,8 +204,11 @@ const cmd = command({
 		align: alignments,
 		alignAll,
 		descriptors,
+		inPlace,
+		inputFile,
 		noCaseHeaders,
 		noPadHeaderSeparator,
+		reformat,
 		...args
 	}) => {
 		const columns =
@@ -209,17 +239,64 @@ const cmd = command({
 			headerCase = headerCaseOptions.preserve;
 		}
 
-		const options = {
-			...args,
+		const commonOptions = {
 			align: alignAll,
 			columns,
-			headerCase,
+			countAnsiEscapeCodes: args.countAnsi,
+			lineBreakStrategy: args.lineBreakStrategy,
+			maxTableWidth: args.maxTableWidth,
 			maxWidth,
-			padHeaderSeparator: !noPadHeaderSeparator
-		} satisfies TablemarkOptions;
+			overflowStrategy: args.overflowStrategy,
+			padHeaderSeparator: !noPadHeaderSeparator,
+			textHandlingStrategy: args.textHandlingStrategy,
+			unknownKeyStrategy: args.unknownKeyStrategy
+		} satisfies ReformatMarkdownOptions;
+		const inputPath = inputFile.filePath;
 
 		try {
-			print(tablemark(args.inputFile, options));
+			if (inPlace && !reformat) {
+				throw new RangeError("Option --in-place requires --reformat");
+			}
+			if (reformat) {
+				const options = {
+					...commonOptions,
+					...(args.lineEnding == null ? {} : { lineEnding: args.lineEnding }),
+					...(args.overflowHeaderStrategy == null
+						? {}
+						: { overflowHeaderStrategy: args.overflowHeaderStrategy }),
+					...(args.wrapWithGutters ? { wrapWithGutters: true } : {})
+				} satisfies ReformatMarkdownOptions;
+				const formatted = reformatMarkdownTables(inputFile.content, options);
+
+				if (inPlace) {
+					if (inputPath == null) {
+						throw new RangeError(
+							"Option --in-place requires a file input, not stdin"
+						);
+					}
+					if (formatted !== inputFile.content) {
+						overwrite(inputPath, formatted);
+					}
+				} else {
+					write(formatted);
+				}
+				return;
+			}
+
+			const input =
+				inputFile.content === "" && process.stdin.isTTY
+					? []
+					: parse(inputFile.content);
+			const options = {
+				...commonOptions,
+				headerCase,
+				lineEnding: args.lineEnding ?? "\n",
+				overflowHeaderStrategy:
+					args.overflowHeaderStrategy ?? overflowStrategies.wrap,
+				wrapWithGutters: args.wrapWithGutters
+			} satisfies TablemarkOptions;
+
+			print(tablemark(input, options));
 		} catch (error) {
 			fail(
 				error instanceof Error
